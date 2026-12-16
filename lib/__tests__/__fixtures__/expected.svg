@@ -63,7 +63,7 @@
                     <feComposite in="SourceGraphic" in2="blur" operator="over" />
                 </filter>
 
-                <filter id="secondLangGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="secondLangGlow" filterUnits="userSpaceOnUse" x="173.96893825550774" y="13.304370152747964" width="671" height="330">
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="#f1e05a" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="glow" />
@@ -73,7 +73,7 @@
                     </feMerge>
                 </filter>
 
-                <filter id="thirdLangGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="thirdLangGlow" filterUnits="userSpaceOnUse" x="173.96893825550774" y="13.304370152747964" width="671" height="330">
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="#3178c6" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="glow" />
@@ -83,7 +83,7 @@
                     </feMerge>
                 </filter>
 
-                <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="softGlow" filterUnits="userSpaceOnUse" x="173.96893825550774" y="13.304370152747964" width="671" height="330">
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="#b07219" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="softGlow" />
