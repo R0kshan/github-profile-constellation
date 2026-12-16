@@ -266,6 +266,12 @@ async function generateConstellation(userName: string, showStargazers: boolean =
     const translateX = viewportCenterX - bboxCenterX;
     const translateY = viewportCenterY - bboxCenterY;
 
+    // Edge glow filters use a fixed user-space region (the viewport, expressed in the
+    // translated group's local coordinates). The default objectBoundingBox units
+    // collapse to a ~0px-tall region for near-horizontal lines (and ~0px-wide for
+    // near-vertical ones), since a line's bbox excludes its stroke, clipping the glow.
+    const edgeGlowRegion = `filterUnits="userSpaceOnUse" x="${viewportX - translateX}" y="${viewportY - translateY}" width="${viewportWidth}" height="${viewportHeight}"`;
+
     const connectionLines = mstEdges
         .filter(edge => edge.d < canvasWidth * 0.35)
         .map(edge => {
@@ -444,7 +450,7 @@ async function generateConstellation(userName: string, showStargazers: boolean =
                     <feComposite in="SourceGraphic" in2="blur" operator="over" />
                 </filter>
 
-                <filter id="secondLangGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="secondLangGlow" ${edgeGlowRegion}>
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="${secondLangColor}" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="glow" />
@@ -454,7 +460,7 @@ async function generateConstellation(userName: string, showStargazers: boolean =
                     </feMerge>
                 </filter>
 
-                <filter id="thirdLangGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="thirdLangGlow" ${edgeGlowRegion}>
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="${thirdLangColor}" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="glow" />
@@ -464,7 +470,7 @@ async function generateConstellation(userName: string, showStargazers: boolean =
                     </feMerge>
                 </filter>
 
-                <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <filter id="softGlow" ${edgeGlowRegion}>
                     <feGaussianBlur stdDeviation="6" result="blur" />
                     <feFlood flood-color="${primaryLangColor}" result="color" />
                     <feComposite in="color" in2="blur" operator="in" result="softGlow" />
