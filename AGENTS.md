@@ -18,7 +18,6 @@ Request → api/index.ts (validate) → lib/generateConstellation.ts
 - **`lib/generateConstellation.ts`** — Core logic: 4 parallel fetches, paginated starred helper, language counting, MST layout, SVG template assembly.
 - **`lib/types/`** — Per-interface type files (`GitHubUser`, `GitHubRepo`, `LinguistEntry`, `ConstellationNode`).
 - **`lib/__tests__/`** — Snapshot test with frozen `Date.now` and mocked GitHub/linguist API responses.
-- **`lib/package.json`** / **`api/package.json`** — Each contains `{ "type": "module" }` so Vercel Lambda recognizes compiled `.js` as ESM at runtime.
 - **`tsconfig.json`** — TypeScript strict mode, `noEmit: true` (Vercel handles compilation via `@vercel/node@^3.0.0`).
 - **`.github/workflows/ci.yml`** — Runs `typecheck`, `lint`, and `test` on push/PR to main, feature/*, fix/*, chore/*.
 - **`.github/workflows/supply-chain.yml`** — Runs zizmor (GitHub Actions security audit of workflow files) on push/PR, and dependency-review (checks new/updated deps for vulnerabilities) on pull_request only (gated via job-level `if` condition).
@@ -61,7 +60,7 @@ Run the function locally via `vercel dev --debug` or deploy to Vercel.
 
 1. **No build step.** Everything runs on Vercel's Node runtime. `tsconfig.json` uses `noEmit: true` — don't add a build step. Vercel compiles via `@vercel/node@^3.0.0`. **Do not upgrade to v5** — v5 preserves ESM `import` syntax but Vercel's Lambda bundle strips the root `"type": "module"`, causing `SyntaxError: Cannot use import statement outside a module`.
 
-2. **ESM module type via per-directory package.json.** The root `package.json` does NOT set `"type": "module"`. Instead, `api/package.json` and `lib/package.json` each contain `{ "type": "module" }`. This ensures the compiled `.js` files are treated as ESM by Node.js in Vercel's Lambda runtime, where the nearest `package.json` in the function bundle takes precedence.
+2. **ESM module type is set in the root `package.json`** (`"type": "module"`). Do not add nested `package.json` files under `api/` or `lib/`: Vercel's Node builder treats the nearest `package.json` to the function as its package, so a nested one hides the root dependencies (build logs `typescript is missing from devDependencies` and every module as not found) and the function fails at runtime with `500 FUNCTION_INVOCATION_FAILED`.
 
 3. **The `generateConstellation` function is pure except for the `GITHUB_TOKEN` env var** (used in the Authorization header for rate limiting). To test locally, set `GITHUB_TOKEN` in `.env.local`. The token is optional — `fetchInit` is `undefined` when absent, making unauthenticated requests with stricter rate limits.
 
