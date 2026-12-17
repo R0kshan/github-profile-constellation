@@ -1,4 +1,5 @@
 {
+  "type": "module",
   "repository": "https://github.com/R0kshan/github-profile-constellation.git",
   "license": "MIT",
   "private": true,
