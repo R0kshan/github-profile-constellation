@@ -6,24 +6,18 @@ import type { GitHubRepo } from './types/GitHubRepo.js'
 import type { LinguistEntry } from './types/LinguistEntry.js'
 import type { ConstellationNode } from './types/ConstellationNode.js'
 
-async function fetchStarredPages(initialRes: Response | null, fetchInit: RequestInit | undefined): Promise<GitHubRepo[]> {
-    if (!initialRes?.ok) return [];
-    const items: GitHubRepo[] | null = await initialRes.json().catch(() => null);
-    if (!items) return [];
-    const linkHeader = initialRes.headers.get('link');
-    const lastMatch = linkHeader?.match(/<([^>]+)>;\s*rel="last"/);
-    if (!lastMatch) return items;
-    // Fetch pages 2..last in parallel: sequential paging made cold renders exceed GitHub camo's timeout.
-    const lastUrl = new URL(lastMatch[1]);
-    const lastPage = Number(lastUrl.searchParams.get('page'));
-    const pageUrls = Array.from({ length: Math.max(lastPage - 1, 0) }, (_, i) => {
-        lastUrl.searchParams.set('page', String(i + 2));
-        return lastUrl.toString();
-    });
-    const pages = await Promise.all(pageUrls.map(url => fetch(url, fetchInit)
-        .then(res => res.ok ? res.json() as Promise<GitHubRepo[]> : [])
-        .catch(() => [])));
-    return items.concat(...pages);
+// Starred pages (~5.5 KB per repo, REST can't trim fields) only feed the background starfield.
+// Fetching fixed small pages all at once beats reading the Link header first: measured 0.8s vs ~3s.
+// shortcut: caps the starfield at STARRED_PAGES * STARRED_PER_PAGE stars, raise both if that looks sparse.
+const STARRED_PAGES = 6;
+const STARRED_PER_PAGE = 50;
+
+async function fetchStarredPages(userName: string, fetchInit: RequestInit | undefined): Promise<GitHubRepo[]> {
+    const pages = await Promise.all(Array.from({ length: STARRED_PAGES }, (_, i) =>
+        fetch(`https://api.github.com/users/${userName}/starred?per_page=${STARRED_PER_PAGE}&page=${i + 1}`, fetchInit)
+            .then(res => res.ok ? res.json() as Promise<GitHubRepo[]> : [])
+            .catch(() => [])));
+    return pages.flat();
 }
 
 function genRgbColorFromStargazerCount(count: number): string {
@@ -155,14 +149,14 @@ async function generateConstellation(userName: string, showStargazers: boolean =
     const fetchInit: RequestInit | undefined = process.env.GITHUB_TOKEN
         ? { headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } }
         : undefined
-    // Starred only feeds the background starfield (~550 KB/page): cap it so renders beat GitHub camo's ~4s timeout.
+    // Safety net so a slow GitHub never pushes renders past camo's ~4s timeout.
     const starredInit: RequestInit = { ...fetchInit, signal: AbortSignal.timeout(2000) }
 
-    const [userRes, reposRes, linguistRes, starredRes] = await Promise.all([
+    const [userRes, reposRes, linguistRes, starred] = await Promise.all([
         fetch(`https://api.github.com/users/${userName}`, fetchInit),
         fetch(`https://api.github.com/users/${userName}/repos?per_page=100&sort=updated`, fetchInit),
         fetch(`https://raw.githubusercontent.com/github-linguist/linguist/master/lib/linguist/languages.yml`, fetchInit),
-        fetch(`https://api.github.com/users/${userName}/starred?per_page=100`, starredInit).catch(() => null)
+        fetchStarredPages(userName, starredInit)
     ]);
 
     if (!userRes.ok) throw new Error(`GitHub user API returned ${userRes.status}`);
@@ -171,8 +165,6 @@ async function generateConstellation(userName: string, showStargazers: boolean =
     const userInfo: GitHubUser = await userRes.json();
     const repos: GitHubRepo[] = await reposRes.json();
     const linguist = jsyaml.load(await linguistRes.text()) as Record<string, LinguistEntry>;
-
-    const starred = await fetchStarredPages(starredRes, starredInit);
 
     const currentMostUsedLangInTheWorld = "Python";
 
