@@ -35,7 +35,7 @@ describe('generateConstellation', () => {
         return Promise.resolve(mockResponse(repos))
       }
       if (url.includes('/starred')) {
-        return Promise.resolve(mockResponse(starred))
+        return Promise.resolve(mockResponse(url.includes('page=1&') || url.endsWith('page=1') ? starred : []))
       }
       if (url.includes('raw.githubusercontent.com')) {
         return Promise.resolve(mockResponse(linguistYml, true))
@@ -52,25 +52,16 @@ describe('generateConstellation', () => {
 })
 
 describe('fetchStarredPages', () => {
-  it('fetches pages 2..last in parallel, in order, skipping failed or timed-out pages', async () => {
-    const base = 'https://api.github.com/user/1/starred?per_page=100'
-    const first = {
-      ok: true,
-      headers: { get: () => `<${base}&page=2>; rel="next", <${base}&page=5>; rel="last"` },
-      json: () => Promise.resolve([{ id: 1 }]),
-    } as unknown as Response
+  it('requests fixed pages at once and keeps them in order, skipping failed or timed-out pages', async () => {
     const fetchMock = vi.fn((url: string) => {
       const page = new URL(url).searchParams.get('page')
-      if (page === '4') return Promise.reject(new DOMException('timed out', 'TimeoutError'))
-      return Promise.resolve({ ok: page !== '3', json: () => Promise.resolve([{ id: Number(page) }]) })
+      if (page === '3') return Promise.reject(new DOMException('timed out', 'TimeoutError'))
+      return Promise.resolve({ ok: page !== '2', json: () => Promise.resolve(Number(page) <= 4 ? [{ id: Number(page) }] : []) })
     })
     vi.stubGlobal('fetch', fetchMock)
-    const items = await fetchStarredPages(first, undefined)
-    expect(items.map(i => i.id)).toEqual([1, 2, 5])
-    expect(fetchMock).toHaveBeenCalledTimes(4)
-  })
-
-  it('returns an empty starfield when the first page times out', async () => {
-    expect(await fetchStarredPages(null, undefined)).toEqual([])
+    const items = await fetchStarredPages('testuser', undefined)
+    expect(items.map(i => i.id)).toEqual([1, 4])
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.github.com/users/testuser/starred?per_page=50&page=1')
   })
 })
