@@ -52,20 +52,25 @@ describe('generateConstellation', () => {
 })
 
 describe('fetchStarredPages', () => {
-  it('fetches pages 2..last in parallel, in order, skipping failed pages', async () => {
+  it('fetches pages 2..last in parallel, in order, skipping failed or timed-out pages', async () => {
     const base = 'https://api.github.com/user/1/starred?per_page=100'
     const first = {
       ok: true,
-      headers: { get: () => `<${base}&page=2>; rel="next", <${base}&page=4>; rel="last"` },
+      headers: { get: () => `<${base}&page=2>; rel="next", <${base}&page=5>; rel="last"` },
       json: () => Promise.resolve([{ id: 1 }]),
     } as unknown as Response
     const fetchMock = vi.fn((url: string) => {
       const page = new URL(url).searchParams.get('page')
+      if (page === '4') return Promise.reject(new DOMException('timed out', 'TimeoutError'))
       return Promise.resolve({ ok: page !== '3', json: () => Promise.resolve([{ id: Number(page) }]) })
     })
     vi.stubGlobal('fetch', fetchMock)
     const items = await fetchStarredPages(first, undefined)
-    expect(items.map(i => i.id)).toEqual([1, 2, 4])
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(items.map(i => i.id)).toEqual([1, 2, 5])
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('returns an empty starfield when the first page times out', async () => {
+    expect(await fetchStarredPages(null, undefined)).toEqual([])
   })
 })

@@ -6,9 +6,10 @@ import type { GitHubRepo } from './types/GitHubRepo.js'
 import type { LinguistEntry } from './types/LinguistEntry.js'
 import type { ConstellationNode } from './types/ConstellationNode.js'
 
-async function fetchStarredPages(initialRes: Response, fetchInit: RequestInit | undefined): Promise<GitHubRepo[]> {
-    if (!initialRes.ok) return [];
-    const items: GitHubRepo[] = await initialRes.json();
+async function fetchStarredPages(initialRes: Response | null, fetchInit: RequestInit | undefined): Promise<GitHubRepo[]> {
+    if (!initialRes?.ok) return [];
+    const items: GitHubRepo[] | null = await initialRes.json().catch(() => null);
+    if (!items) return [];
     const linkHeader = initialRes.headers.get('link');
     const lastMatch = linkHeader?.match(/<([^>]+)>;\s*rel="last"/);
     if (!lastMatch) return items;
@@ -19,10 +20,9 @@ async function fetchStarredPages(initialRes: Response, fetchInit: RequestInit | 
         lastUrl.searchParams.set('page', String(i + 2));
         return lastUrl.toString();
     });
-    const pages = await Promise.all(pageUrls.map(async url => {
-        const res = await fetch(url, fetchInit);
-        return res.ok ? (await res.json() as GitHubRepo[]) : [];
-    }));
+    const pages = await Promise.all(pageUrls.map(url => fetch(url, fetchInit)
+        .then(res => res.ok ? res.json() as Promise<GitHubRepo[]> : [])
+        .catch(() => [])));
     return items.concat(...pages);
 }
 
@@ -155,12 +155,14 @@ async function generateConstellation(userName: string, showStargazers: boolean =
     const fetchInit: RequestInit | undefined = process.env.GITHUB_TOKEN
         ? { headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } }
         : undefined
+    // Starred only feeds the background starfield (~550 KB/page): cap it so renders beat GitHub camo's ~4s timeout.
+    const starredInit: RequestInit = { ...fetchInit, signal: AbortSignal.timeout(2000) }
 
     const [userRes, reposRes, linguistRes, starredRes] = await Promise.all([
         fetch(`https://api.github.com/users/${userName}`, fetchInit),
         fetch(`https://api.github.com/users/${userName}/repos?per_page=100&sort=updated`, fetchInit),
         fetch(`https://raw.githubusercontent.com/github-linguist/linguist/master/lib/linguist/languages.yml`, fetchInit),
-        fetch(`https://api.github.com/users/${userName}/starred?per_page=100`, fetchInit)
+        fetch(`https://api.github.com/users/${userName}/starred?per_page=100`, starredInit).catch(() => null)
     ]);
 
     if (!userRes.ok) throw new Error(`GitHub user API returned ${userRes.status}`);
@@ -170,7 +172,7 @@ async function generateConstellation(userName: string, showStargazers: boolean =
     const repos: GitHubRepo[] = await reposRes.json();
     const linguist = jsyaml.load(await linguistRes.text()) as Record<string, LinguistEntry>;
 
-    const starred = await fetchStarredPages(starredRes, fetchInit);
+    const starred = await fetchStarredPages(starredRes, starredInit);
 
     const currentMostUsedLangInTheWorld = "Python";
 
