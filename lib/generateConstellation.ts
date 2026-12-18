@@ -10,18 +10,20 @@ async function fetchStarredPages(initialRes: Response, fetchInit: RequestInit | 
     if (!initialRes.ok) return [];
     const items: GitHubRepo[] = await initialRes.json();
     const linkHeader = initialRes.headers.get('link');
-    const nextMatch = linkHeader?.match(/<([^>]+)>;\s*rel="next"/);
-    if (!nextMatch) return items;
-    let url = nextMatch[1];
-    while (url) {
+    const lastMatch = linkHeader?.match(/<([^>]+)>;\s*rel="last"/);
+    if (!lastMatch) return items;
+    // Fetch pages 2..last in parallel: sequential paging made cold renders exceed GitHub camo's timeout.
+    const lastUrl = new URL(lastMatch[1]);
+    const lastPage = Number(lastUrl.searchParams.get('page'));
+    const pageUrls = Array.from({ length: Math.max(lastPage - 1, 0) }, (_, i) => {
+        lastUrl.searchParams.set('page', String(i + 2));
+        return lastUrl.toString();
+    });
+    const pages = await Promise.all(pageUrls.map(async url => {
         const res = await fetch(url, fetchInit);
-        if (!res.ok) break;
-        items.push(...await res.json());
-        const nextLink = res.headers.get('link');
-        const nextLinkMatch = nextLink?.match(/<([^>]+)>;\s*rel="next"/);
-        url = nextLinkMatch ? nextLinkMatch[1] : '';
-    }
-    return items;
+        return res.ok ? (await res.json() as GitHubRepo[]) : [];
+    }));
+    return items.concat(...pages);
 }
 
 function genRgbColorFromStargazerCount(count: number): string {
@@ -523,4 +525,4 @@ ${profileContent}
     return svg;
 }
 
-export { generateConstellation, normalizeHexColor }
+export { generateConstellation, normalizeHexColor, fetchStarredPages }
