@@ -14,7 +14,7 @@ Request → api/index.ts (validate) → lib/generateConstellation.ts
 ```
 
 ### Key files
-- **`api/index.ts`** — Vercel handler. Validates `username` + optional `tuiColor`, `showStargazers`, `showBorders`, `fontFamily`, `fontSize`, applies input regex, sets cache header (`public, max-age=3600`).
+- **`api/index.ts`** — Vercel handler. Validates `username` + optional `tuiColor`, `showStargazers`, `showBorders`, `fontFamily`, `fontSize`, applies input regex, sets cache header (`public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout).
 - **`lib/generateConstellation.ts`** — Core logic: 4 parallel fetches, paginated starred helper, language counting, MST layout, SVG template assembly.
 - **`lib/types/`** — Per-interface type files (`GitHubUser`, `GitHubRepo`, `LinguistEntry`, `ConstellationNode`).
 - **`lib/__tests__/`** — Snapshot test with frozen `Date.now` and mocked GitHub/linguist API responses.
@@ -70,10 +70,10 @@ Run the function locally via `vercel dev --debug` or deploy to Vercel.
 
 6. **`constellationNodesCount = repos.length`** is used as padding when `repos` is empty (`Array(constellationNodesCount).fill({})`). The API can still generate output with an empty repo list (blank constellation with starfield only).
 
-7. **No caching on the library side** beyond the response header (`public, max-age=3600`). Each request recomputes everything from scratch (4 fetches + paginated starred + full SVG template assembly).
+7. **No caching on the library side** beyond the response header (`public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout). Each request recomputes everything from scratch (4 fetches + paginated starred + full SVG template assembly).
 
 8. **Snapshot test freezes `Date.now()` and mocks all fetch calls** via fixture files in `lib/__tests__/__fixtures__/`. The fixtures are anonymized from real R0kshan GitHub data. Run `npm test` after any change to the SVG template to verify the output hasn't drifted. To update the snapshot: `npm test -- --update`.
 
-9. **`fetchStarredPages()`** is a top-level async helper, not nested inside `generateConstellation`. It uses early returns to flatten control flow: `if (!ok) return []`, `if (!nextMatch) return items`, then while-loop pagination. Pagination errors (`!res.ok`) break silently — empty starfield is preferable to a 500.
+9. **`fetchStarredPages()`** is a top-level async helper, not nested inside `generateConstellation`. Reads `rel="last"` from the Link header and fetches pages 2..last in parallel (sequential paging pushed cold renders past camo's timeout). Failed pages (`!res.ok`) are skipped silently — empty starfield is preferable to a 500.
 
 10. **Repository URL** in `package.json` was corrected from `vercel-svg-badge-example.git` to `github-profile-constellation.git`.
