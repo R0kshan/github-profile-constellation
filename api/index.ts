@@ -46,7 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
         const svg = await generateConstellation(usernameStr, stargazersBool, bordersBool, tuiColorStr, fontFamilyStr, fontSizeNum)
         res.setHeader('Content-Type', 'image/svg+xml')
-        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
+        res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=1800, stale-while-revalidate=86400')
         return res.send(svg)
     } catch {
         return res.status(500).json({ message: 'Failed to generate constellation' })
