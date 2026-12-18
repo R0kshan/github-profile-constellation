@@ -13,7 +13,7 @@ Request → api/index.ts (validate) → lib/generateConstellation.ts
 ```
 
 ### Key files
-- **`api/index.ts`** — Vercel handler. Validates `username` + optional `tuiColor`, `showStargazers`, `showBorders`, `fontFamily`, `fontSize`, applies input regex, sets cache header (`public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout).
+- **`api/index.ts`** — Vercel handler. Validates `username` + optional `tuiColor`, `showStargazers`, `showBorders`, `fontFamily`, `fontSize`, applies input regex, sets cache header (`public, max-age=1800, s-maxage=1800, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout).
 - **`lib/generateConstellation.ts`** — Core logic: parallel fetches, starred-pages helper, language counting, MST layout, SVG template assembly.
 - **`lib/types/`** — Per-interface type files (`GitHubUser`, `GitHubRepo`, `LinguistEntry`, `ConstellationNode`).
 - **`lib/__tests__/`** — Snapshot test with frozen `Date.now` and mocked GitHub/linguist API responses.
@@ -69,7 +69,7 @@ Run the function locally via `vercel dev --debug` or deploy to Vercel.
 
 6. **`constellationNodesCount = repos.length`** is used as padding when `repos` is empty (`Array(constellationNodesCount).fill({})`). The API can still generate output with an empty repo list (blank constellation with starfield only).
 
-7. **No caching on the library side** beyond the response header (`public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout). Each request recomputes everything from scratch (3 fetches + 6 starred pages + full SVG template assembly).
+7. **No caching on the library side** beyond the response header (`public, max-age=1800, s-maxage=1800, stale-while-revalidate=86400` — SWR keeps cold renders away from GitHub camo's timeout). Each request recomputes everything from scratch (3 fetches + 6 starred pages + full SVG template assembly).
 
 8. **Snapshot test freezes `Date.now()` and mocks all fetch calls** via fixture files in `lib/__tests__/__fixtures__/`. The fixtures are anonymized from real R0kshan GitHub data. Run `npm test` after any change to the SVG template to verify the output hasn't drifted. To update the snapshot: `npm test -- --update`.
 
