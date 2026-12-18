@@ -74,6 +74,6 @@ Run the function locally via `vercel dev --debug` or deploy to Vercel.
 
 8. **Snapshot test freezes `Date.now()` and mocks all fetch calls** via fixture files in `lib/__tests__/__fixtures__/`. The fixtures are anonymized from real R0kshan GitHub data. Run `npm test` after any change to the SVG template to verify the output hasn't drifted. To update the snapshot: `npm test -- --update`.
 
-9. **`fetchStarredPages()`** is a top-level async helper, not nested inside `generateConstellation`. Reads `rel="last"` from the Link header and fetches pages 2..last in parallel (sequential paging pushed cold renders past camo's timeout). Failed pages (`!res.ok`) are skipped silently — empty starfield is preferable to a 500.
+9. **`fetchStarredPages()`** is a top-level async helper, not nested inside `generateConstellation`. Reads `rel="last"` from the Link header and fetches pages 2..last in parallel (sequential paging pushed cold renders past camo's timeout). Starred fetches share a 2s `AbortSignal.timeout` (they only feed the background starfield, ~550 KB/page, and must not push renders past camo's ~4s timeout); failed or timed-out pages are skipped silently — empty starfield is preferable to a 500.
 
 10. **Repository URL** in `package.json` was corrected from `vercel-svg-badge-example.git` to `github-profile-constellation.git`.
